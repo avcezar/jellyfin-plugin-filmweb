@@ -25,7 +25,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "artifacts/laurels_$VERSION.zip" --title "Laurels $VERSION" --notes "Install through the plugin repository (see the README) or unpack the zip into the Jellyfin plugins folder."
+          gh release create "$GITHUB_REF_NAME" "artifacts/filmweb_$VERSION.zip" --title "Filmweb $VERSION" --notes "Install through the plugin repository (see the README) or unpack the zip into the Jellyfin plugins folder."
       - name: Publish the updated manifest on main
         run: |
           cp manifest.json /tmp/manifest.json

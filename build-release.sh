@@ -3,15 +3,16 @@
 # Usage: ./build-release.sh [version] [download-base-url]
 set -euo pipefail
 cd "$(dirname "$0")"
-PROJECT=Jellyfin.Plugin.Laurels; GUID=9c1f6c3a-2b7e-4d5f-9a1e-6f0b2c4d8e71; NAME=Laurels; DESC="Ratings from many services (incl. Filmweb) and film awards."; CATEGORY="Metadata"; ABI=12.0.0.0; TFM=net10.0; SLUG=laurels
+PROJECT=Jellyfin.Plugin.Filmweb; GUID=4124793b-3eb2-4071-afc6-c97aebab613d; NAME=Filmweb; DESC="Filmweb ratings on movie and series pages and in the player, linking to Filmweb."; CATEGORY="Metadata"; ABI=12.0.0.0; TFM=net10.0; SLUG=filmweb; OWNER=avcezar
 SDK=/opt/homebrew/opt/dotnet
 if [ -d "$SDK/libexec" ]; then export DOTNET_ROOT="$SDK/libexec"; export PATH="$SDK/bin:$PATH"; fi
 VERSION="${1:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' $PROJECT/$PROJECT.csproj | head -1)}"
-BASE_URL="${2:-https://github.com/theqkash/jellyfin-plugin-laurels/releases/download}"
+BASE_URL="${2:-https://github.com/avcezar/jellyfin-plugin-filmweb/releases/download}"
 OUT=artifacts; ZIP="$OUT/${SLUG}_$VERSION.zip"
 dotnet build "$PROJECT/$PROJECT.csproj" -c Release -p:Version="$VERSION" -p:AssemblyVersion="$VERSION" -p:FileVersion="$VERSION" >/dev/null
 rm -rf "$OUT/stage" && mkdir -p "$OUT/stage"
 cp "$PROJECT/bin/Release/$TFM/$PROJECT.dll" "$OUT/stage/"
+cp docs/thumb.png "$OUT/stage/thumb.png"
 cat > "$OUT/stage/meta.json" <<JSON
 {
   "category": "$CATEGORY",
@@ -20,25 +21,25 @@ cat > "$OUT/stage/meta.json" <<JSON
   "guid": "$GUID",
   "name": "$NAME",
   "overview": "$DESC",
-  "owner": "theqkash",
+  "owner": "$OWNER",
   "targetAbi": "$ABI",
   "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "version": "$VERSION",
   "status": "Active",
   "autoUpdate": true,
-  "imagePath": ""
+  "imagePath": "thumb.png"
 }
 JSON
 rm -f "$ZIP" && (cd "$OUT/stage" && zip -q -r "../${SLUG}_$VERSION.zip" .)
 MD5=$(md5 -q "$ZIP" 2>/dev/null || md5sum "$ZIP" | cut -d' ' -f1)
-python3 - "$VERSION" "$MD5" "$BASE_URL/v$VERSION/${SLUG}_$VERSION.zip" "$GUID" "$ABI" "$NAME" "$DESC" "$CATEGORY" <<'PY'
+python3 - "$VERSION" "$MD5" "$BASE_URL/v$VERSION/${SLUG}_$VERSION.zip" "$GUID" "$ABI" "$NAME" "$DESC" "$CATEGORY" "$OWNER" <<'PY'
 import json, sys, datetime, os
-version, md5, url, guid, abi, name, desc, category = sys.argv[1:9]
+version, md5, url, guid, abi, name, desc, category, owner = sys.argv[1:10]
 path = 'manifest.json'
 manifest = json.load(open(path)) if os.path.exists(path) else []
 entry = next((m for m in manifest if m['guid'] == guid), None)
 if entry is None:
-    entry = {"guid": guid, "name": name, "description": desc, "overview": desc, "owner": "theqkash", "category": category, "imageUrl": "", "versions": []}
+    entry = {"guid": guid, "name": name, "description": desc, "overview": desc, "owner": owner, "category": category, "imageUrl": "https://raw.githubusercontent.com/avcezar/jellyfin-plugin-filmweb/main/docs/thumb.png", "versions": []}
     manifest.append(entry)
 ver = {"version": version, "changelog": "", "targetAbi": abi, "sourceUrl": url, "checksum": md5, "timestamp": datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
 entry["versions"] = [v for v in entry["versions"] if v["version"] != version]

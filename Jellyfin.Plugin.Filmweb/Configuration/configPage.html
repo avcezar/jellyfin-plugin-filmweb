@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Filmweb</title>
+</head>
+<body>
+<div id="FilmwebConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select,emby-textarea">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="FilmwebConfigForm">
+                <div class="verticalSection">
+                    <h2 class="sectionTitle"><img src="../FilmwebRatings/Assets/filmweb.png" alt="" style="height:1.2em;vertical-align:middle;margin-right:.4em">Filmweb</h2>
+                    <p id="filmwebStatus" class="fieldDescription">Loading status…</p>
+                    <div class="fieldDescription">No key needed. Titles are matched by original title and year; the Filmweb id is stored on the item and can be corrected in the metadata editor.</div>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Ratings written into Jellyfin</h3>
+                    <div class="fieldDescription" style="margin-bottom:1em">Community rating is the star value and keeps Filmweb's 0–10 scale (7.2 stays 7.2). These values are what every Jellyfin app shows and sorts by.<br><b>Critic rating:</b> Jellyfin stores it on a 0–100 scale and other apps show it as a percentage (Filmweb critics' 7.2 would read 72), so it is left unchanged by default. The web interface shows it as 7.2 either way, and the Filmweb badge always shows the critics' rating on the 0–10 scale.</div>
+                    <div class="selectContainer"><select is="emby-select" id="MovieCommunitySource" label="Movies · community rating" data-sources></select></div>
+                    <div class="selectContainer"><select is="emby-select" id="MovieCriticSource" label="Movies · critic rating" data-sources></select></div>
+                    <div class="selectContainer"><select is="emby-select" id="SeriesCommunitySource" label="Series · community rating" data-sources></select></div>
+                    <div class="selectContainer"><select is="emby-select" id="SeriesCriticSource" label="Series · critic rating" data-sources></select></div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" id="OverwriteExistingRatings">
+                            <span>Overwrite ratings that other metadata providers already filled in</span>
+                        </label>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="CacheDays" label="Refresh ratings after (days)" min="1" max="3650">
+                        <div class="fieldDescription">Titles whose Filmweb lookup failed are retried after 12 hours regardless.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="MaxItemsPerRun" label="Max titles fetched per scheduled run (0 = no limit)" min="0">
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Web interface</h3>
+                    <div class="fieldDescription" style="margin-bottom:1em">Requires the <b>File Transformation</b> plugin (repository: https://www.iamparadox.dev/jellyfin/plugins/manifest.json). Restart Jellyfin and reload the browser after changing these.</div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="EnableWebUi"><span>Enable web interface additions</span></label></div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowRatingsPanel"><span>Show the Filmweb badge (logo, rating, link to Filmweb) on movie and series pages</span></label></div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowCriticsRating"><span>Include the critics' rating in the badge</span></label></div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ReplaceRatingIcons"><span>Replace the star / tomato icons with the Filmweb logo when the value comes from Filmweb</span></label></div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowInPlayer"><span>Show the Filmweb rating in the video player (episodes show their series' rating)</span></label></div>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Home screen sections</h3>
+                    <div class="fieldDescription" style="margin-bottom:1em">Requires the <b>Home Screen Sections</b> plugin. Each user picks the rows they want under <i>Modular Home</i>.</div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="EnableHomeSections"><span>Register home screen sections</span></label></div>
+                    <div class="inputContainer">
+                        <textarea is="emby-textarea" id="HomeSections" label="Sections offered (one per line)" rows="3" style="width:100%"></textarea>
+                        <div class="fieldDescription">Keys: top:filmweb (highest rated by Filmweb users, at least 500 votes), top:filmweb_critics. Takes effect after a restart.</div>
+                    </div>
+                </div>
+
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '4124793b-3eb2-4071-afc6-c97aebab613d';
+            var page = document.querySelector('#FilmwebConfigPage');
+            var numberFields = ['CacheDays', 'MaxItemsPerRun'];
+            var listFields = ['HomeSections'];
+            var selectFields = ['MovieCommunitySource', 'MovieCriticSource', 'SeriesCommunitySource', 'SeriesCriticSource'];
+            var boolFields = ['OverwriteExistingRatings', 'EnableWebUi', 'ReplaceRatingIcons', 'ShowRatingsPanel', 'ShowCriticsRating', 'ShowInPlayer', 'EnableHomeSections'];
+
+            function fillSources(sources) {
+                page.querySelectorAll('select[data-sources]').forEach(function (select) {
+                    var html = '<option value="none">(leave unchanged)</option>';
+                    sources.forEach(function (s) { html += '<option value="' + s.key + '">' + s.name + '</option>'; });
+                    select.innerHTML = html;
+                });
+            }
+
+            function loadStatus() {
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('FilmwebRatings/Status'), dataType: 'json' }).then(function (s) {
+                    var parts = ['Version ' + s.version];
+                    parts.push(s.fileTransformationInstalled ? (s.webUiActive ? 'web interface hook active' : 'File Transformation found, hook inactive (restart Jellyfin)') : 'File Transformation plugin not installed – web interface additions are off');
+                    parts.push(s.cachedItems + ' titles checked, ' + s.matchedItems + ' with a Filmweb rating');
+                    page.querySelector('#filmwebStatus').textContent = parts.join(' · ');
+                }).catch(function () { page.querySelector('#filmwebStatus').textContent = 'Status unavailable'; });
+            }
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('FilmwebRatings/ClientSettings'), dataType: 'json' }).then(function (cs) {
+                    fillSources(cs.sources || []);
+                    return ApiClient.getPluginConfiguration(pluginId);
+                }).then(function (config) {
+                    numberFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] == null ? '' : config[f]; });
+                    selectFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] || 'none'; });
+                    listFields.forEach(function (f) { page.querySelector('#' + f).value = (config[f] || []).join('\n'); });
+                    boolFields.forEach(function (f) { page.querySelector('#' + f).checked = !!config[f]; });
+                    Dashboard.hideLoadingMsg();
+                    loadStatus();
+                }).catch(function () { Dashboard.hideLoadingMsg(); });
+            });
+
+            page.querySelector('#FilmwebConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    numberFields.forEach(function (f) { config[f] = parseInt(page.querySelector('#' + f).value || '0', 10); });
+                    selectFields.forEach(function (f) { config[f] = page.querySelector('#' + f).value; });
+                    listFields.forEach(function (f) { config[f] = page.querySelector('#' + f).value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); });
+                    boolFields.forEach(function (f) { config[f] = page.querySelector('#' + f).checked; });
+                    return ApiClient.updatePluginConfiguration(pluginId, config);
+                }).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    loadStatus();
+                });
+                return false;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

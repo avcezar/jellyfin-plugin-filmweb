@@ -1,17 +1,16 @@
 ---
-name: "Laurels"
-guid: "9c1f6c3a-2b7e-4d5f-9a1e-6f0b2c4d8e71"
+name: "Filmweb"
+guid: "4124793b-3eb2-4071-afc6-c97aebab613d"
 version: "0.1.0.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
-overview: "Ratings from many services (incl. Filmweb) and film awards"
+overview: "Filmweb ratings on movie and series pages and in the player"
 description: >
-  Gathers ratings from IMDb, TMDb, Trakt, Letterboxd, Rotten Tomatoes, Metacritic, RogerEbert and Filmweb,
-  writes the ones you choose into Jellyfin's rating fields, indexes film awards from Wikidata, and shows all of it
-  in the web interface and on the home screen.
+  Fetches Filmweb ratings (users and critics) for movies and series, writes them into Jellyfin's rating fields,
+  and shows them in the web interface with the Filmweb logo and a link to the title on Filmweb.
 category: "Metadata"
-owner: "theqkash"
+owner: "avcezar"
 artifacts:
-  - "Jellyfin.Plugin.Laurels.dll"
+  - "Jellyfin.Plugin.Filmweb.dll"
 changelog: >
-  Initial release.
+  First proof-of-concept release of the Filmweb-only fork of Laurels (theqkash/jellyfin-plugin-laurels).

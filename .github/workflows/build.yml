@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet build Jellyfin.Plugin.Laurels/Jellyfin.Plugin.Laurels.csproj -c Release -nologo
+      - run: dotnet build Jellyfin.Plugin.Filmweb/Jellyfin.Plugin.Filmweb.csproj -c Release -nologo
