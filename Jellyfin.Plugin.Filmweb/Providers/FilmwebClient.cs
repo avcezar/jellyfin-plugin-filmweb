@@ -15,6 +15,7 @@ namespace Jellyfin.Plugin.Filmweb.Providers;
 public sealed class FilmwebClient
 {
     private const string BaseUrl = "https://www.filmweb.pl/api/v1/";
+    private const string UserAgent = "Mozilla/5.0 (compatible; Jellyfin-Filmweb/0.1.1)";
     private static readonly TimeSpan MinSpacing = TimeSpan.FromMilliseconds(700);
     private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -32,6 +33,10 @@ public sealed class FilmwebClient
     public sealed record FilmwebMatch(int Id, string Title, string? OriginalTitle, int? Year, string Type);
 
     public sealed record FilmwebRatings(double? UserRating, int? UserVotes, double? CriticRating, int? CriticVotes);
+
+    public sealed record FilmwebEpisode(long Id, int SeasonNumber, int EpisodeNumber);
+
+    public sealed record FilmwebEpisodeRating(double Rating, int? Votes);
 
     public static string UrlFor(int id) => $"https://www.filmweb.pl/film?id={id.ToString(CultureInfo.InvariantCulture)}";
 
@@ -99,6 +104,88 @@ public sealed class FilmwebClient
             critics?.Count > 0 ? critics.Count : null);
     }
 
+    /// <summary>Gets the episodes Filmweb lists for one season of a series, or null when it lists none or the call fails.</summary>
+    public async Task<IReadOnlyList<FilmwebEpisode>?> GetSeasonEpisodesAsync(int serialId, int seasonNumber, CancellationToken cancellationToken)
+    {
+        var list = await GetJsonAsync<List<EpisodeDto>>($"serial/{serialId.ToString(CultureInfo.InvariantCulture)}/season/{seasonNumber.ToString(CultureInfo.InvariantCulture)}/episodes", cancellationToken).ConfigureAwait(false);
+        return list?.Where(e => e.Id > 0).Select(e => new FilmwebEpisode(e.Id, e.SeasonNumber, e.EpisodeNumber)).ToList();
+    }
+
+    /// <summary>Gets the users' rating of one episode, or null when it has none or the call fails.</summary>
+    public async Task<FilmwebEpisodeRating?> GetEpisodeRatingAsync(long episodeId, CancellationToken cancellationToken)
+    {
+        var dto = await GetJsonAsync<RatingDto>($"episode/{episodeId.ToString(CultureInfo.InvariantCulture)}/rating", cancellationToken).ConfigureAwait(false);
+        return dto?.Rate > 0 ? new FilmwebEpisodeRating(Math.Round(dto.Rate, 2), dto.Count > 0 ? dto.Count : null) : null;
+    }
+
+    /// <summary>
+    /// Gets the canonical path of a title page, e.g. "/serial/Breaking+Bad-2008-430668", by following the redirect of
+    /// film?id=. Episode pages hang off it ("/episode/1/1") and work only with the full path, not with the id alone.
+    /// </summary>
+    public async Task<string?> ResolveTitlePathAsync(int filmwebId, CancellationToken cancellationToken)
+    {
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var wait = _nextAllowedUtc - DateTimeOffset.UtcNow;
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+            }
+
+            // Filmweb answers film?id= with a redirect to http://.../entityLink/..., and .NET does not follow an https to
+            // http redirect, so the hops are followed here, each one upgraded back to https. The page itself is not read.
+            var http = _httpClientFactory.CreateClient("Filmweb");
+            var suffix = "-" + filmwebId.ToString(CultureInfo.InvariantCulture);
+            var url = new Uri(UrlFor(filmwebId));
+            for (var hop = 0; hop < 5; hop++)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.UserAgent.ParseAdd(UserAgent);
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                var finalUri = response.RequestMessage?.RequestUri ?? url;
+                if (response.IsSuccessStatusCode)
+                {
+                    return finalUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal) ? finalUri.AbsolutePath : null;
+                }
+
+                if ((int)response.StatusCode is < 300 or > 399 || response.Headers.Location is not { } location)
+                {
+                    return null;
+                }
+
+                var next = location.IsAbsoluteUri ? location : new Uri(finalUri, location);
+                if (!string.Equals(next.Host, "www.filmweb.pl", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                if (next.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal) && !next.AbsolutePath.Contains("/entityLink/", StringComparison.OrdinalIgnoreCase))
+                {
+                    return next.AbsolutePath;
+                }
+
+                url = new UriBuilder(next) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
+            }
+
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or UriFormatException)
+        {
+            _logger.LogWarning(ex, "Filmweb: could not resolve the page of title {Id}", filmwebId);
+            return null;
+        }
+        finally
+        {
+            _nextAllowedUtc = DateTimeOffset.UtcNow.Add(MinSpacing);
+            Gate.Release();
+        }
+    }
+
     private async Task<List<SearchHitDto>> SearchAsync(string query, CancellationToken cancellationToken)
     {
         var dto = await GetJsonAsync<SearchResponseDto>("live/search?query=" + Uri.EscapeDataString(query), cancellationToken).ConfigureAwait(false);
@@ -122,7 +209,7 @@ public sealed class FilmwebClient
 
             var http = _httpClientFactory.CreateClient("Filmweb");
             using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + relativeUrl);
-            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (compatible; Jellyfin-Filmweb/0.1)");
+            request.Headers.UserAgent.ParseAdd(UserAgent);
             request.Headers.Accept.ParseAdd("application/json");
             request.Headers.AcceptLanguage.ParseAdd("pl-PL,pl;q=0.9,en;q=0.5");
             request.Headers.TryAddWithoutValidation("x-locale", "pl");
@@ -238,6 +325,18 @@ public sealed class FilmwebClient
 
         [JsonPropertyName("type")]
         public string? Type { get; set; }
+    }
+
+    private sealed class EpisodeDto
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("seasonNumber")]
+        public int SeasonNumber { get; set; }
+
+        [JsonPropertyName("episodeNumber")]
+        public int EpisodeNumber { get; set; }
     }
 
     private sealed class RatingDto

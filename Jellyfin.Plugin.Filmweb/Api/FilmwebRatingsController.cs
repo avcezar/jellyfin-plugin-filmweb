@@ -8,6 +8,7 @@ using Jellyfin.Plugin.Filmweb.Ratings;
 using Jellyfin.Plugin.Filmweb.Sections;
 using Jellyfin.Plugin.Filmweb.Web;
 using MediaBrowser.Common.Api;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,9 +27,11 @@ public sealed class FilmwebRatingsController : ControllerBase
     private readonly RatingsService _ratings;
     private readonly ILibraryManager _libraryManager;
     private readonly RatingsCache _cache;
+    private readonly EpisodeRatingsService _episodes;
 
-    public FilmwebRatingsController(RatingsService ratings, ILibraryManager libraryManager, RatingsCache cache)
+    public FilmwebRatingsController(RatingsService ratings, ILibraryManager libraryManager, RatingsCache cache, EpisodeRatingsService episodes)
     {
+        _episodes = episodes;
         _ratings = ratings;
         _libraryManager = libraryManager;
         _cache = cache;
@@ -67,26 +70,70 @@ public sealed class FilmwebRatingsController : ControllerBase
 
     [HttpGet("Items/{itemId}")]
     [Authorize]
-    public ActionResult<ItemRatingsDto> GetItem([FromRoute] Guid itemId)
+    public async Task<ActionResult<ItemRatingsDto>> GetItem([FromRoute] Guid itemId, CancellationToken cancellationToken)
     {
-        var cached = _ratings.GetCached(itemId);
-        if (cached is null)
+        var item = _libraryManager.GetItemById(itemId);
+
+        // Seasons and episodes belong to a series: its Filmweb entry is what an episode is matched against, and what a
+        // season page (Filmweb has no season ratings) or an episode without its own rating shows.
+        var seriesId = item switch
+        {
+            Episode episode => episode.SeriesId,
+            Season season => season.SeriesId,
+            _ => Guid.Empty,
+        };
+        var fromSeries = seriesId != Guid.Empty;
+        var ratedItem = fromSeries ? _libraryManager.GetItemById(seriesId) : item;
+        var cached = _ratings.GetCached(fromSeries ? seriesId : itemId);
+        if (cached is null || (ratedItem is not null && !_ratings.IsInSelectedLibraries(ratedItem)))
         {
             return new ItemRatingsDto { ItemId = itemId, Found = false };
         }
 
-        // the stored applied sources are only set when a refresh writes the item, so they are recomputed from the current settings
-        var item = _libraryManager.GetItemById(itemId);
-        var applied = item is null
-            ? (cached.AppliedCommunitySource, cached.AppliedCriticSource)
-            : RatingsService.AppliedSources(item, cached, Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        if (item is Episode ep)
+        {
+            var episodeRating = await _episodes.GetAsync(ep, cached, cancellationToken).ConfigureAwait(false);
+            if (episodeRating?.Value is { } value)
+            {
+                return new ItemRatingsDto
+                {
+                    ItemId = itemId,
+                    Found = true,
+                    Scope = "episode",
+                    FetchedUtc = episodeRating.FetchedUtc,
+                    FilmwebId = cached.Ids.GetValueOrDefault("filmweb"),
+                    AppliedCommunitySource = EpisodeRatingsService.AppliedSource(ep, episodeRating, Plugin.Instance?.Configuration ?? new PluginConfiguration()),
+                    Ratings =
+                    [
+                        new RatingEntry
+                        {
+                            Source = RatingSources.Filmweb,
+                            Value = value,
+                            Score = RatingSources.ToScore(RatingSources.Filmweb, value),
+                            Votes = episodeRating.Votes,
+                            Url = episodeRating.Url,
+                        },
+                    ],
+                };
+            }
+        }
+
+        // The stored applied sources are only set when a refresh writes the item, so they are recomputed from the current
+        // settings. A season's or episode's own star value is not from Filmweb, so it never gets the Filmweb logo.
+        var applied = fromSeries
+            ? (null, null)
+            : ratedItem is null
+                ? (cached.AppliedCommunitySource, cached.AppliedCriticSource)
+                : RatingsService.AppliedSources(ratedItem, cached, Plugin.Instance?.Configuration ?? new PluginConfiguration());
         return new ItemRatingsDto
         {
             ItemId = itemId,
             Found = true,
+            Scope = fromSeries ? "series" : "title",
+            FromSeries = fromSeries,
             FetchedUtc = cached.FetchedUtc,
             FilmwebId = cached.Ids.GetValueOrDefault("filmweb"),
-            Ratings = cached.Ratings.Where(r => r.Score.HasValue).ToList(),
+            Ratings = cached.Ratings.Where(r => r.Score.HasValue && RatingsService.IsShown(r.Source)).ToList(),
             AppliedCommunitySource = applied.Item1,
             AppliedCriticSource = applied.Item2,
         };
@@ -122,7 +169,8 @@ public sealed class FilmwebRatingsController : ControllerBase
         foreach (var id in body.ItemIds.Distinct().Take(64))
         {
             var r = _ratings.GetCached(id)?.Find(definition.Source);
-            if (r?.Value is not { } value)
+            var item = _libraryManager.GetItemById(id);
+            if (r?.Value is not { } value || item is null || !_ratings.IsInSelectedLibraries(item))
             {
                 continue;
             }
@@ -164,6 +212,7 @@ public sealed class FilmwebRatingsController : ControllerBase
             WebUiActive = WebTransformHost.IsActive,
             CachedItems = _cache.Count,
             MatchedItems = _cache.All.Count(t => t.Ratings.Count > 0),
+            CoveredItems = _ratings.GetLibraryItems().Count,
             HomeScreenSectionsInstalled = HomeSectionsBridge.IsInstalled(),
             RegisteredSections = Tasks.StartupTask.RegisteredSections,
             Version = Plugin.Instance?.Version.ToString() ?? "0",
@@ -247,6 +296,14 @@ public sealed class FilmwebRatingsController : ControllerBase
         [JsonPropertyName("filmwebId")]
         public string? FilmwebId { get; set; }
 
+        /// <summary>Gets or sets what the ratings belong to: "title" (the movie or series itself), "episode", or "series" (of a season or episode).</summary>
+        [JsonPropertyName("scope")]
+        public string Scope { get; set; } = "title";
+
+        /// <summary>Gets or sets a value indicating whether the ratings are those of the series the season or episode belongs to.</summary>
+        [JsonPropertyName("fromSeries")]
+        public bool FromSeries { get; set; }
+
         [JsonPropertyName("ratings")]
         public List<RatingEntry> Ratings { get; set; } = [];
 
@@ -279,6 +336,9 @@ public sealed class FilmwebRatingsController : ControllerBase
 
         [JsonPropertyName("matchedItems")]
         public int MatchedItems { get; set; }
+
+        [JsonPropertyName("coveredItems")]
+        public int CoveredItems { get; set; }
 
         [JsonPropertyName("homeScreenSectionsInstalled")]
         public bool HomeScreenSectionsInstalled { get; set; }

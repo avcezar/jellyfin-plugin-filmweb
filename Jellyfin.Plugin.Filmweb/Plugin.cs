@@ -42,7 +42,12 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             new PluginPageInfo
             {
                 Name = Name,
+                DisplayName = "Filmweb",
                 EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Configuration.configPage.html", GetType().Namespace),
+
+                // a "Filmweb" entry in the dashboard's side menu, straight to these settings
+                EnableInMainMenu = true,
+                MenuIcon = "star",
             },
         ];
     }

@@ -16,12 +16,35 @@
                 </div>
 
                 <div class="verticalSection">
-                    <h3 class="sectionTitle">Ratings written into Jellyfin</h3>
-                    <div class="fieldDescription" style="margin-bottom:1em">Community rating is the star value and keeps Filmweb's 0–10 scale (7.2 stays 7.2). These values are what every Jellyfin app shows and sorts by.<br><b>Critic rating:</b> Jellyfin stores it on a 0–100 scale and other apps show it as a percentage (Filmweb critics' 7.2 would read 72), so it is left unchanged by default. The web interface shows it as 7.2 either way, and the Filmweb badge always shows the critics' rating on the 0–10 scale.</div>
+                    <h3 class="sectionTitle">Libraries</h3>
+                    <div class="fieldDescription" style="margin-bottom:1em">Movies and series in these libraries get Filmweb ratings; elsewhere the plugin fetches nothing and shows no badge. Ratings already written into items of a library you untick stay until another provider overwrites them.</div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="AllLibraries"><span>All libraries</span></label></div>
+                    <div id="libraryList" style="margin-left:1.5em"></div>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Filmweb critics</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" id="ShowCriticsRating">
+                            <span>Show Filmweb critics' ratings</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Off: critics' ratings appear nowhere: not in the badge, not in the player, not in the home section, and they are not written into Jellyfin's rating fields (a critics' value written earlier stays until another provider overwrites it). Only the users' rating is used.</div>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
                     <div class="selectContainer"><select is="emby-select" id="MovieCommunitySource" label="Movies · community rating" data-sources></select></div>
                     <div class="selectContainer"><select is="emby-select" id="MovieCriticSource" label="Movies · critic rating" data-sources></select></div>
                     <div class="selectContainer"><select is="emby-select" id="SeriesCommunitySource" label="Series · community rating" data-sources></select></div>
                     <div class="selectContainer"><select is="emby-select" id="SeriesCriticSource" label="Series · critic rating" data-sources></select></div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" id="EpisodeRatings">
+                            <span>Episodes: fetch every episode's Filmweb rating and write it into its community rating</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Done by the scheduled task for the series in the selected libraries, when "Series · community rating" is the Filmweb users' rating. Then every Jellyfin app shows an episode's own Filmweb rating. The first run takes about a second per episode. Off: episode pages and the player in the web interface still show episode ratings, fetched on first view.</div>
+                    </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input is="emby-checkbox" type="checkbox" id="OverwriteExistingRatings">
@@ -42,9 +65,8 @@
                     <div class="fieldDescription" style="margin-bottom:1em">Requires the <b>File Transformation</b> plugin (repository: https://www.iamparadox.dev/jellyfin/plugins/manifest.json). Restart Jellyfin and reload the browser after changing these.</div>
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="EnableWebUi"><span>Enable web interface additions</span></label></div>
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowRatingsPanel"><span>Show the Filmweb badge (logo, rating, link to Filmweb) on movie and series pages</span></label></div>
-                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowCriticsRating"><span>Include the critics' rating in the badge</span></label></div>
                     <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ReplaceRatingIcons"><span>Replace the star / tomato icons with the Filmweb logo when the value comes from Filmweb</span></label></div>
-                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowInPlayer"><span>Show the Filmweb rating in the video player (episodes show their series' rating)</span></label></div>
+                    <div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowInPlayer"><span>Show the Filmweb rating in the video player (an episode shows its own rating, or its series' when Filmweb has none)</span></label></div>
                 </div>
 
                 <div class="verticalSection">
@@ -71,7 +93,7 @@
             var numberFields = ['CacheDays', 'MaxItemsPerRun'];
             var listFields = ['HomeSections'];
             var selectFields = ['MovieCommunitySource', 'MovieCriticSource', 'SeriesCommunitySource', 'SeriesCriticSource'];
-            var boolFields = ['OverwriteExistingRatings', 'EnableWebUi', 'ReplaceRatingIcons', 'ShowRatingsPanel', 'ShowCriticsRating', 'ShowInPlayer', 'EnableHomeSections'];
+            var boolFields = ['AllLibraries', 'EpisodeRatings', 'OverwriteExistingRatings', 'EnableWebUi', 'ReplaceRatingIcons', 'ShowRatingsPanel', 'ShowCriticsRating', 'ShowInPlayer', 'EnableHomeSections'];
 
             function fillSources(sources) {
                 page.querySelectorAll('select[data-sources]').forEach(function (select) {
@@ -81,11 +103,34 @@
                 });
             }
 
+            // libraries that can hold movies or series: movies, shows and mixed-content ones
+            function fillLibraries(folders, selected) {
+                var wanted = (selected || []).map(function (id) { return String(id).replace(/-/g, '').toLowerCase(); });
+                var html = '';
+                folders.filter(function (f) { return !f.CollectionType || f.CollectionType === 'movies' || f.CollectionType === 'tvshows' || f.CollectionType === 'mixed'; }).forEach(function (f) {
+                    var id = String(f.ItemId);
+                    var checked = wanted.indexOf(id.replace(/-/g, '').toLowerCase()) >= 0 ? ' checked' : '';
+                    var name = String(f.Name).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+                    html += '<div class="checkboxContainer"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" class="libraryCheckbox" data-id="' + id + '"' + checked + '><span>' + name + '</span></label></div>';
+                });
+                var list = page.querySelector('#libraryList');
+                list.innerHTML = html || '<div class="fieldDescription">No movie or series libraries found.</div>';
+                toggleLibraries();
+            }
+
+            function toggleLibraries() {
+                var all = page.querySelector('#AllLibraries').checked;
+                page.querySelectorAll('.libraryCheckbox').forEach(function (c) { c.disabled = all; });
+                page.querySelector('#libraryList').style.opacity = all ? '.5' : '1';
+            }
+
+            page.querySelector('#AllLibraries').addEventListener('change', toggleLibraries);
+
             function loadStatus() {
                 ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('FilmwebRatings/Status'), dataType: 'json' }).then(function (s) {
                     var parts = ['Version ' + s.version];
                     parts.push(s.fileTransformationInstalled ? (s.webUiActive ? 'web interface hook active' : 'File Transformation found, hook inactive (restart Jellyfin)') : 'File Transformation plugin not installed – web interface additions are off');
-                    parts.push(s.cachedItems + ' titles checked, ' + s.matchedItems + ' with a Filmweb rating');
+                    parts.push(s.coveredItems + ' titles in the selected libraries, ' + s.cachedItems + ' checked, ' + s.matchedItems + ' with a Filmweb rating');
                     page.querySelector('#filmwebStatus').textContent = parts.join(' · ');
                 }).catch(function () { page.querySelector('#filmwebStatus').textContent = 'Status unavailable'; });
             }
@@ -100,6 +145,8 @@
                     selectFields.forEach(function (f) { page.querySelector('#' + f).value = config[f] || 'none'; });
                     listFields.forEach(function (f) { page.querySelector('#' + f).value = (config[f] || []).join('\n'); });
                     boolFields.forEach(function (f) { page.querySelector('#' + f).checked = !!config[f]; });
+                    return ApiClient.getVirtualFolders().then(function (folders) { fillLibraries(folders || [], config.SelectedLibraries); }, function () { fillLibraries([], []); });
+                }).then(function () {
                     Dashboard.hideLoadingMsg();
                     loadStatus();
                 }).catch(function () { Dashboard.hideLoadingMsg(); });
@@ -113,6 +160,7 @@
                     selectFields.forEach(function (f) { config[f] = page.querySelector('#' + f).value; });
                     listFields.forEach(function (f) { config[f] = page.querySelector('#' + f).value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); });
                     boolFields.forEach(function (f) { config[f] = page.querySelector('#' + f).checked; });
+                    config.SelectedLibraries = [].map.call(page.querySelectorAll('.libraryCheckbox:checked'), function (c) { return c.getAttribute('data-id'); });
                     return ApiClient.updatePluginConfiguration(pluginId, config);
                 }).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);

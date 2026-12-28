@@ -17,6 +17,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<FilmwebClient>();
         serviceCollection.AddSingleton<RatingsCache>();
         serviceCollection.AddSingleton<RatingsService>();
+        serviceCollection.AddSingleton<EpisodeRatingsService>();
         serviceCollection.AddHostedService<WebTransformHost>();
     }
 }

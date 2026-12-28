@@ -2,7 +2,7 @@
  * Loaded from index.html (via the File Transformation plugin):
  *  - detail page of a movie or series: a Filmweb badge (logo, users' and critics' rating) linking to the Filmweb page,
  *    and the Filmweb logo instead of the star / tomato icon when those values come from Filmweb (also a link),
- *  - video player: the Filmweb rating under the title (for an episode, the rating of its series),
+ *  - episode page and video player: the episode's own Filmweb rating, or its series' when Filmweb has none,
  *  - home screen: captions under the cards of the Filmweb sections.
  */
 (function () {
@@ -133,9 +133,12 @@
             badge.href = href;
             badge.target = '_blank';
             badge.rel = 'noopener noreferrer';
-            badge.title = 'Zobacz na Filmwebie';
+            badge.title = data.scope === 'episode' ? 'Zobacz odcinek na Filmwebie' : data.fromSeries ? 'Zobacz serial na Filmwebie' : 'Zobacz na Filmwebie';
         }
         badge.appendChild(logoImg('Filmweb'));
+        // an episode shows its own rating; a season, or an episode Filmweb has no rating for, the series' one
+        var scopeLabel = scopeText(data);
+        if (scopeLabel) { badge.appendChild(span('fwr-critics-label', scopeLabel)); }
         if (user) {
             var value = span('fwr-value', formatValue(user.value));
             value.appendChild(span('fwr-max', '/10'));
@@ -149,6 +152,10 @@
             if (critics.votes) { badge.appendChild(span('fwr-votes', '(' + critics.votes + ')')); }
         }
         return badge;
+    }
+
+    function scopeText(data) {
+        return data.scope === 'episode' ? 'Odcinek' : data.fromSeries ? 'Serial' : '';
     }
 
     function iconFor(source, href) {
@@ -268,8 +275,8 @@
         return getJson('Sessions?deviceId=' + encodeURIComponent(client.deviceId())).then(function (sessions) {
             var item = sessions && sessions[0] && sessions[0].NowPlayingItem;
             if (!item) { return null; }
-            if (item.Type === 'Episode' || item.Type === 'Season') { return item.SeriesId || null; }
-            return item.Type === 'Movie' || item.Type === 'Series' ? item.Id : null;
+            // the server answers for an episode with its own rating, or its series' one when Filmweb has none
+            return item.Type === 'Movie' || item.Type === 'Series' || item.Type === 'Episode' ? item.Id : null;
         });
     }
 
@@ -300,6 +307,8 @@
             el.className = 'fwr-osd';
             el.title = r.source === 'filmweb' ? 'Filmweb' : 'Filmweb – krytycy';
             el.appendChild(logoImg(el.title));
+            var osdScope = scopeText(data);
+            if (osdScope) { el.appendChild(span('fwr-critics-label', osdScope)); }
             var value = span('fwr-value', formatValue(r.value));
             value.appendChild(span('fwr-max', '/10'));
             el.appendChild(value);

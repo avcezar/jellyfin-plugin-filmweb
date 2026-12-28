@@ -8,6 +8,14 @@ namespace Jellyfin.Plugin.Filmweb.Configuration;
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
+    // --- Which libraries the plugin works on --------------------------------------------------
+
+    /// <summary>Gets or sets a value indicating whether every library is covered (then <see cref="SelectedLibraries"/> is ignored).</summary>
+    public bool AllLibraries { get; set; } = true;
+
+    /// <summary>Gets or sets the ids of the libraries (collection folders) whose movies and series get Filmweb ratings.</summary>
+    public string[] SelectedLibraries { get; set; } = [];
+
     // --- What gets written into Jellyfin's own rating fields -----------------------------------
 
     /// <summary>Gets or sets the source of a movie's community rating (the star value).</summary>
@@ -22,6 +30,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public string SeriesCommunitySource { get; set; } = "filmweb";
 
     public string SeriesCriticSource { get; set; } = "none";
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the scheduled task also fetches the Filmweb rating of every episode of the
+    /// covered series and writes it into the episode's community rating (when series use the Filmweb users' rating).
+    /// Episode pages and the player show episode ratings either way.
+    /// </summary>
+    public bool EpisodeRatings { get; set; } = true;
 
     /// <summary>Gets or sets a value indicating whether ratings other metadata providers filled in may be overwritten.</summary>
     public bool OverwriteExistingRatings { get; set; } = true;
@@ -42,7 +57,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the Filmweb badge (logo, rating, link) is shown on the detail page.</summary>
     public bool ShowRatingsPanel { get; set; } = true;
 
-    /// <summary>Gets or sets a value indicating whether the critics' rating is shown next to the users' rating.</summary>
+    /// <summary>
+    /// Gets or sets a value indicating whether Filmweb critics' ratings are used at all: in the badge, the player, the
+    /// critics' home section and Jellyfin's rating fields. Off = only the users' rating exists for the plugin.
+    /// </summary>
     public bool ShowCriticsRating { get; set; } = true;
 
     /// <summary>Gets or sets a value indicating whether the Filmweb rating is shown in the video player's on-screen display.</summary>

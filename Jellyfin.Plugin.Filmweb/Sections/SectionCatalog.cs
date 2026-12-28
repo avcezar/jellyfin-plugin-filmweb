@@ -9,17 +9,19 @@ public sealed record SectionDefinition(string Key, string DisplayText, string So
 
 public static class SectionCatalog
 {
-    public static IReadOnlyList<string> ConfiguredKeys() => Plugin.Instance?.Configuration.HomeSections ?? [];
+    /// <summary>Gets the configured section keys that are currently valid (the critics' section only while critics are shown).</summary>
+    public static IReadOnlyList<string> ConfiguredKeys() => (Plugin.Instance?.Configuration.HomeSections ?? []).Where(k => Resolve(k) is not null).ToList();
 
     public static SectionDefinition? Resolve(string key)
     {
         key = (key ?? string.Empty).Trim().ToLowerInvariant();
-        return key switch
+        var definition = key switch
         {
             "top:filmweb" => new SectionDefinition(key, "Najwyżej oceniane na Filmwebie", RatingSources.Filmweb),
             "top:filmweb_critics" => new SectionDefinition(key, "Najwyżej oceniane przez krytyków Filmwebu", RatingSources.FilmwebCritics),
             _ => null,
         };
+        return definition is not null && Ratings.RatingsService.IsShown(definition.Source) ? definition : null;
     }
 
     /// <summary>Stable id for the section; Home Screen Sections keys registrations by it.</summary>

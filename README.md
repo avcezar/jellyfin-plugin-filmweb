@@ -22,9 +22,12 @@
 - **Pobiera oceny z Filmwebu** dla filmów i seriali: ocenę użytkowników i ocenę krytyków. Nie wymaga klucza API.
   Tytuły są dopasowywane po tytule oryginalnym *i* roku produkcji. Identyfikator Filmwebu zapisuje się w pozycji; w razie złego dopasowania można go poprawić w edytorze metadanych.
 - **Zapisuje ocenę w polach Jellyfin** w skali Filmwebu: 7.2 na Filmwebie to 7.2 przy gwiazdce. Widzą ją wszystkie aplikacje Jellyfin, także telewizory i telefony, i można po niej sortować.
+  **Odcinki też**: codzienne zadanie pobiera ocenę każdego odcinka seriali z wybranych bibliotek i zapisuje ją przy gwiazdce odcinka, więc aplikacje na telewizor i telefon pokazują ocenę odcinka z Filmwebu. Pierwsze przejście trwa ok. 1 s na odcinek (zapytania do Filmwebu idą pojedynczo); później pobierane są tylko nowe i nieaktualne. Można to wyłączyć w ustawieniach.
   Ocena krytyków domyślnie nie trafia do pola „ocena krytyków”. Jellyfin trzyma to pole w skali 0–100 i pokazuje jako procent, więc 7.2 zmieniłoby się w 72. Ocenę krytyków widać w skali 0–10 na plakietce. Można ją włączyć w ustawieniach; interfejs w przeglądarce i tak pokaże wtedy 7.2.
-- **Strona filmu i serialu** (z wtyczką [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation)): plakietka z logo Filmwebu, oceną, liczbą głosów i oceną krytyków. **Kliknięcie otwiera stronę tytułu na Filmwebie.** Gwiazdka przy ocenie zamienia się w logo Filmwebu, które też jest linkiem.
-- **Odtwarzacz**: ocena z Filmwebu pod tytułem w nakładce odtwarzacza. Przy odcinku pokazuje się ocena całego serialu, bo Filmweb nie ocenia pojedynczych odcinków.
+- **Strona filmu i serialu** (z wtyczką [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation)): plakietka z logo Filmwebu, oceną, liczbą głosów i oceną krytyków. **Kliknięcie otwiera stronę tytułu na Filmwebie.** Gwiazdka przy ocenie zamienia się w logo Filmwebu, które też jest linkiem. Na stronie odcinka plakietka pokazuje ocenę **tego odcinka** z Filmwebu (dopisek „Odcinek”, link prowadzi do odcinka). Gdy Filmweb nie ma oceny odcinka, oraz na stronie sezonu, pokazuje się ocena serialu z dopiskiem „Serial”.
+- **Odtwarzacz**: ocena z Filmwebu pod tytułem w nakładce odtwarzacza. Przy odcinku pokazuje się ocena tego odcinka, a gdy Filmweb jej nie ma, ocena serialu.
+- **Ocena krytyków do wyłączenia**: jednym przełącznikiem w ustawieniach. Wtedy nie pokazuje się na plakietce, w odtwarzaczu ani w sekcji ekranu głównego i nie trafia do pól Jellyfin; zostaje tylko ocena użytkowników.
+- **Wybór bibliotek**: w ustawieniach zaznaczasz, w których bibliotekach wtyczka działa (domyślnie we wszystkich). W pozostałych nie pobiera ocen i niczego nie pokazuje.
 - **Link w zewnętrznych linkach** pozycji: „Filmweb”, obok IMDb i TMDb.
 - **Sekcja ekranu głównego** (z wtyczką [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections)): „Najwyżej oceniane na Filmwebie” (co najmniej 500 głosów) i opcjonalnie „Najwyżej oceniane przez krytyków Filmwebu”.
 
@@ -52,12 +55,12 @@ Instalacja ręczna: pobierz zip z [Releases](https://github.com/avcezar/jellyfin
 
 1. Zainstaluj wtyczkę i zrestartuj Jellyfin.
 2. W **Panel sterowania > Wtyczki > Filmweb** wybierz, które oceny Filmwebu trafiają do pól Jellyfin, i co pokazuje interfejs.
-3. Raz uruchom zaplanowane zadanie **Refresh Filmweb ratings**. Potem uruchamia się samo, raz dziennie.
+3. Nic więcej nie trzeba: po restarcie wtyczka sama od razu pobiera oceny dla tytułów, których jeszcze nie sprawdzała. Przy kolejnych restartach dotyczy to tytułów dodanych w międzyczasie. Potem zadanie **Refresh Filmweb ratings** uruchamia się raz dziennie; można je też uruchomić ręcznie w zaplanowanych zadaniach.
 4. Jeśli masz File Transformation, odśwież stronę w przeglądarce.
 
 ## Pliki danych
 
-Pobrane oceny trafiają do `<dane jellyfin>/filmweb/ratings/`, po jednym małym pliku JSON na tytuł. Ponowna instalacja nie pobiera więc wszystkiego od nowa, a wtyczka działa także przy niedostępnym Filmwebie. Oceny są odświeżane domyślnie co 30 dni (można zmienić). Tytuły, których nie udało się pobrać, są ponawiane po 12 godzinach. Zapytania do Filmwebu idą pojedynczo, co najmniej 0,7 s jedno po drugim.
+Pobrane oceny trafiają do `<dane jellyfin>/filmweb/ratings/` (filmy i seriale) i `<dane jellyfin>/filmweb/episodes/` (odcinki), po jednym małym pliku JSON na pozycję. Ocenę odcinka pobiera codzienne zadanie, a jeśli jeszcze jej nie ma, także pierwsze wejście na stronę odcinka albo odtwarzanie; odcinek dopasowuje się po numerze sezonu i odcinka. Ponowna instalacja nie pobiera więc wszystkiego od nowa, a wtyczka działa także przy niedostępnym Filmwebie. Oceny są odświeżane domyślnie co 30 dni (można zmienić). Tytuły, których nie udało się pobrać, są ponawiane po 12 godzinach. Zapytania do Filmwebu idą pojedynczo, co najmniej 0,7 s jedno po drugim.
 
 ## API
 

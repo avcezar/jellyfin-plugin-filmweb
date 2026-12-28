@@ -23,13 +23,15 @@ public sealed class SectionResultsHandler
     private readonly IUserManager _userManager;
     private readonly IDtoService _dtoService;
     private readonly RatingsCache _ratings;
+    private readonly RatingsService _service;
 
-    public SectionResultsHandler(ILibraryManager libraryManager, IUserManager userManager, IDtoService dtoService, RatingsCache ratings)
+    public SectionResultsHandler(ILibraryManager libraryManager, IUserManager userManager, IDtoService dtoService, RatingsCache ratings, RatingsService service)
     {
         _libraryManager = libraryManager;
         _userManager = userManager;
         _dtoService = dtoService;
         _ratings = ratings;
+        _service = service;
     }
 
     /// <summary>
@@ -56,7 +58,7 @@ public sealed class SectionResultsHandler
         foreach (var id in ids)
         {
             var item = _libraryManager.GetItemById(id);
-            if (item is null || !item.IsVisible(user))
+            if (item is null || !item.IsVisible(user) || !_service.IsInSelectedLibraries(item))
             {
                 continue;
             }
