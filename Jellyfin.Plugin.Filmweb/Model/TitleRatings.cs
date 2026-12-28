@@ -26,10 +26,6 @@ public sealed class TitleRatings
     [JsonPropertyName("appliedCommunitySource")]
     public string? AppliedCommunitySource { get; set; }
 
-    /// <summary>Gets or sets the source key written into CriticRating on the last apply.</summary>
-    [JsonPropertyName("appliedCriticSource")]
-    public string? AppliedCriticSource { get; set; }
-
     /// <summary>Gets or sets which source keys failed on the last refresh (so they can be retried earlier).</summary>
     [JsonPropertyName("failedSources")]
     public List<string> FailedSources { get; set; } = [];

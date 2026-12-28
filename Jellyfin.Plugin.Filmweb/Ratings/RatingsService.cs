@@ -211,61 +211,32 @@ public sealed class RatingsService
     }
 
     /// <summary>
-    /// Writes the configured sources into the item's rating fields. Returns true when anything changed.
+    /// Writes the Filmweb users' rating into the item's community rating (the star value). The critic rating is left
+    /// alone: Jellyfin shows it as a percentage. Returns true when anything changed.
     /// </summary>
     public bool ApplyToItem(BaseItem item, TitleRatings ratings, PluginConfiguration cfg)
     {
-        var isSeries = item is Series;
         var changed = _providerIdTouched.Remove(item.Id);
-
-        var community = Pick(ratings, cfg, isSeries ? cfg.SeriesCommunitySource : cfg.MovieCommunitySource, out var communitySource);
-        if (community is not null && (cfg.OverwriteExistingRatings || item.CommunityRating is null or 0))
+        var value = ratings.Find(RatingSources.Filmweb)?.ValueOutOf10;
+        if (value.HasValue && (cfg.OverwriteExistingRatings || item.CommunityRating is null or 0)
+            && (item.CommunityRating is null || Math.Abs(item.CommunityRating.Value - value.Value) > 0.001f))
         {
-            var value = community.ValueOutOf10;
-            if (value.HasValue && (item.CommunityRating is null || Math.Abs(item.CommunityRating.Value - value.Value) > 0.001f))
-            {
-                item.CommunityRating = value;
-                changed = true;
-            }
+            item.CommunityRating = value;
+            changed = true;
         }
 
-        var critic = Pick(ratings, cfg, isSeries ? cfg.SeriesCriticSource : cfg.MovieCriticSource, out var criticSource);
-        if (critic is not null && (cfg.OverwriteExistingRatings || item.CriticRating is null or 0))
-        {
-            var value = critic.Score;
-            if (value.HasValue && (item.CriticRating is null || Math.Abs(item.CriticRating.Value - value.Value) > 0.001f))
-            {
-                item.CriticRating = value;
-                changed = true;
-            }
-        }
-
-        ratings.AppliedCommunitySource = communitySource;
-        ratings.AppliedCriticSource = criticSource;
+        ratings.AppliedCommunitySource = value.HasValue ? RatingSources.Filmweb : null;
         return changed;
     }
 
     /// <summary>
-    /// Which Filmweb rating the item's star and critic values come from, judged from the current settings and the
-    /// values Jellyfin holds now (so a value another provider wrote gets no Filmweb logo).
+    /// Gets "filmweb" when the star value Jellyfin holds now is the Filmweb users' rating (so a value another provider
+    /// wrote gets no Filmweb logo), else null.
     /// </summary>
-    public static (string? Community, string? Critic) AppliedSources(BaseItem item, TitleRatings ratings, PluginConfiguration cfg)
-    {
-        var isSeries = item is Series;
-        var community = Pick(ratings, cfg, isSeries ? cfg.SeriesCommunitySource : cfg.MovieCommunitySource, out var communitySource);
-        var critic = Pick(ratings, cfg, isSeries ? cfg.SeriesCriticSource : cfg.MovieCriticSource, out var criticSource);
-        var communityShown = community?.ValueOutOf10 is { } c && item.CommunityRating is { } ic && Math.Abs(ic - c) < 0.051f;
-        var criticShown = critic?.Score is { } s && item.CriticRating is { } icr && Math.Abs(icr - s) < 0.51f;
-        return (communityShown ? communitySource : null, criticShown ? criticSource : null);
-    }
-
-    private static RatingEntry? Pick(TitleRatings ratings, PluginConfiguration cfg, string? source, out string? used)
-    {
-        var key = RatingSources.Normalize(source);
-        var entry = key.Length > 0 && key != "none" && IsShown(key, cfg) ? ratings.Find(key) : null;
-        used = entry is null ? null : key;
-        return entry;
-    }
+    public static string? AppliedSource(BaseItem item, TitleRatings ratings) =>
+        ratings.Find(RatingSources.Filmweb)?.ValueOutOf10 is { } c && item.CommunityRating is { } ic && Math.Abs(ic - c) < 0.051f
+            ? RatingSources.Filmweb
+            : null;
 
     private async Task SaveItemAsync(BaseItem item, CancellationToken cancellationToken)
     {

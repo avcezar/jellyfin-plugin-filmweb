@@ -118,13 +118,9 @@ public sealed class FilmwebRatingsController : ControllerBase
             }
         }
 
-        // The stored applied sources are only set when a refresh writes the item, so they are recomputed from the current
-        // settings. A season's or episode's own star value is not from Filmweb, so it never gets the Filmweb logo.
-        var applied = fromSeries
-            ? (null, null)
-            : ratedItem is null
-                ? (cached.AppliedCommunitySource, cached.AppliedCriticSource)
-                : RatingsService.AppliedSources(ratedItem, cached, Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        // Judged from the star value Jellyfin holds now. A season's or episode's own star value is not the series' rating,
+        // so it never gets the Filmweb logo here.
+        var applied = fromSeries ? null : ratedItem is null ? cached.AppliedCommunitySource : RatingsService.AppliedSource(ratedItem, cached);
         return new ItemRatingsDto
         {
             ItemId = itemId,
@@ -134,8 +130,7 @@ public sealed class FilmwebRatingsController : ControllerBase
             FetchedUtc = cached.FetchedUtc,
             FilmwebId = cached.Ids.GetValueOrDefault("filmweb"),
             Ratings = cached.Ratings.Where(r => r.Score.HasValue && RatingsService.IsShown(r.Source)).ToList(),
-            AppliedCommunitySource = applied.Item1,
-            AppliedCriticSource = applied.Item2,
+            AppliedCommunitySource = applied,
         };
     }
 
@@ -309,9 +304,6 @@ public sealed class FilmwebRatingsController : ControllerBase
 
         [JsonPropertyName("appliedCommunitySource")]
         public string? AppliedCommunitySource { get; set; }
-
-        [JsonPropertyName("appliedCriticSource")]
-        public string? AppliedCriticSource { get; set; }
     }
 
     public sealed class RefreshDto

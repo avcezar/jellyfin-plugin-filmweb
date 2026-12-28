@@ -15,7 +15,7 @@ namespace Jellyfin.Plugin.Filmweb.Providers;
 public sealed class FilmwebClient
 {
     private const string BaseUrl = "https://www.filmweb.pl/api/v1/";
-    private const string UserAgent = "Mozilla/5.0 (compatible; Jellyfin-Filmweb/0.1.1)";
+    private const string UserAgent = "Mozilla/5.0 (compatible; Jellyfin-Filmweb/0.1.2)";
     private static readonly TimeSpan MinSpacing = TimeSpan.FromMilliseconds(700);
     private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly SemaphoreSlim Gate = new(1, 1);

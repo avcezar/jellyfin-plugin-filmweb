@@ -1,7 +1,7 @@
 /* Filmweb ratings – Jellyfin web client additions.
  * Loaded from index.html (via the File Transformation plugin):
  *  - detail page of a movie or series: a Filmweb badge (logo, users' and critics' rating) linking to the Filmweb page,
- *    and the Filmweb logo instead of the star / tomato icon when those values come from Filmweb (also a link),
+ *    and the Filmweb logo instead of the star icon when the star value comes from Filmweb (also a link),
  *  - episode page and video player: the episode's own Filmweb rating, or its series' when Filmweb has none,
  *  - home screen: captions under the cards of the Filmweb sections.
  */
@@ -178,7 +178,7 @@
         return link;
     }
 
-    // Swap the star / tomato icons in the misc-info row for the Filmweb logo when Jellyfin shows a Filmweb value.
+    // Swap the star icon in the misc-info row for the Filmweb logo when Jellyfin's star value is the Filmweb rating.
     function replaceIcons(page, data) {
         if (!settings.replaceRatingIcons) { return; }
         var misc = page.querySelector('.itemMiscInfo-primary');
@@ -187,17 +187,6 @@
         var star = misc.querySelector('.starRatingContainer .material-icons, .starRatingContainer .star, .mediaInfoItem .material-icons.star');
         if (data.appliedCommunitySource && star && !star.dataset.filmweb) {
             star.replaceWith(iconFor(data.appliedCommunitySource, href));
-        }
-        var criticEl = misc.querySelector('.mediaInfoCriticRating');
-        if (data.appliedCriticSource && criticEl && !criticEl.dataset.filmweb) {
-            criticEl.dataset.filmweb = '1';
-            criticEl.classList.remove('mediaInfoCriticRatingFresh', 'mediaInfoCriticRatingRotten');
-            // Jellyfin prints the critic field on its 0-100 scale (72); show the Filmweb value instead (7.2)
-            var criticRating = findRating(data, data.appliedCriticSource);
-            if (criticRating && criticRating.value != null) { criticEl.textContent = formatValue(criticRating.value); }
-            criticEl.insertBefore(iconFor(data.appliedCriticSource, href), criticEl.firstChild);
-            criticEl.style.paddingLeft = '0';
-            criticEl.style.background = 'none';
         }
     }
 
@@ -375,7 +364,7 @@
             var id = itemIdFromHash();
             if (page && id) {
                 if (page.dataset.filmwebItem !== id) { scheduleRender(150); }
-                else if (page.querySelector('.itemMiscInfo-primary .starRatingContainer .material-icons:not([data-filmweb]), .itemMiscInfo-primary .mediaInfoCriticRating:not([data-filmweb])')) { scheduleRender(150); }
+                else if (page.querySelector('.itemMiscInfo-primary .starRatingContainer .material-icons:not([data-filmweb])')) { scheduleRender(150); }
             }
             var osd = activeOsd();
             if (osd) {

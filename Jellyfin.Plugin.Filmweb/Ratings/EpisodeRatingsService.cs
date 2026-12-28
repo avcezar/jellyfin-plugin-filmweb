@@ -57,7 +57,7 @@ public sealed class EpisodeRatingsService
     public EpisodeRating? GetCached(Guid episodeId) => _store.Get(episodeId.ToString("N"));
 
     /// <summary>
-    /// Writes the episode's Filmweb rating into its community rating when series use the Filmweb users' rating there.
+    /// Writes the episode's Filmweb rating into its community rating (when episode ratings are on).
     /// Returns true when the value changed (the caller saves the item).
     /// </summary>
     public static bool ApplyToEpisode(Episode episode, EpisodeRating? rating, PluginConfiguration cfg)
@@ -81,9 +81,7 @@ public sealed class EpisodeRatingsService
     public static string? AppliedSource(Episode episode, EpisodeRating rating, PluginConfiguration cfg) =>
         WritesEpisodes(cfg) && rating.Value is { } v && episode.CommunityRating is { } c && Math.Abs(c - v) < 0.051f ? RatingSources.Filmweb : null;
 
-    /// <summary>Episodes follow the series setting; only the users' rating exists per episode on Filmweb.</summary>
-    private static bool WritesEpisodes(PluginConfiguration cfg) =>
-        cfg.EpisodeRatings && RatingSources.Normalize(cfg.SeriesCommunitySource) == RatingSources.Filmweb;
+    private static bool WritesEpisodes(PluginConfiguration cfg) => cfg.EpisodeRatings;
 
     public Task SaveAsync(Episode episode, CancellationToken cancellationToken) =>
         _libraryManager.UpdateItemAsync(episode, episode.GetParent(), ItemUpdateType.MetadataEdit, cancellationToken);
