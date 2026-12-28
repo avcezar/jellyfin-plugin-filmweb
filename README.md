@@ -13,12 +13,21 @@
 <p align="center"><b>Oceny z Filmwebu w Jellyfin.</b></p>
 
 <p align="center"><img src="img/look/detail-page.png" alt="Strona filmu w Jellyfin z plakietką oceny z Filmwebu" width="100%"></p>
+<p align="center"><sub>Na zrzucie użyty motyw <a href="https://github.com/mihaif7/elegantfin-jf12">elegantfin-jf12</a>.</sub></p>
 
 > Fork wtyczki [Laurels](https://github.com/theqkash/jellyfin-plugin-laurels) autorstwa theqkash, ograniczony do samego Filmwebu (bez innych serwisów z ocenami i bez nagród).
 
+## Spis treści
+
+- [Co robi](#co-robi)
+- [Wymagania](#wymagania)
+- [Instalacja](#instalacja)
+- [Uwagi](#uwagi)
+- [Licencja](#licencja)
+
 ## Co robi
 
-- Pobiera oceny z Filmwebu dla filmów, seriali i odcinków (bez klucza API) i zapisuje je przy gwiazdce w Jellyfin, w skali Filmwebu (7.2 to 7.2).
+- Pobiera oceny z Filmwebu dla filmów, seriali i odcinków (bez klucza API) i zapisuje je przy gwiazdce w Jellyfin.
 - Na stronie filmu, serialu i odcinka pokazuje plakietkę z logo Filmwebu i oceną. Kliknięcie otwiera tytuł na Filmwebie.
 - Pokazuje ocenę w odtwarzaczu.
 - Dodaje sekcję „Najwyżej oceniane na Filmwebie” na ekranie głównym.
@@ -43,14 +52,6 @@ Obie wtyczki są w repozytorium `https://www.iamparadox.dev/jellyfin/plugins/man
 2. Zainstaluj **Filmweb** z Katalogu i zrestartuj Jellyfin.
 
 Po restarcie wtyczka sama zaczyna pobierać oceny, a potem odświeża je raz dziennie. Ustawienia: **Filmweb** w menu panelu sterowania.
-
-## Budowanie
-
-```
-dotnet build Jellyfin.Plugin.Filmweb/Jellyfin.Plugin.Filmweb.csproj -c Release
-```
-
-Wydanie powstaje automatycznie po wypchnięciu tagu, np. `v0.1.2.0`.
 
 ## Uwagi
 
