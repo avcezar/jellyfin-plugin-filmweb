@@ -12,6 +12,8 @@
 
 <p align="center"><b>Oceny z Filmwebu w Jellyfin.</b></p>
 
+<p align="center"><img src="img/look/detail-page.png" alt="Strona filmu w Jellyfin z plakietką oceny z Filmwebu" width="100%"></p>
+
 > Fork wtyczki [Laurels](https://github.com/theqkash/jellyfin-plugin-laurels) autorstwa theqkash, ograniczony do samego Filmwebu (bez innych serwisów z ocenami i bez nagród).
 
 ## Co robi
