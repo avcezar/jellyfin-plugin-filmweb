@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/avcezar/jellyfin-plugin-filmweb/main/docs/thumb.png",
     "versions": [
       {
+        "version": "0.1.1.0",
+        "changelog": "",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/avcezar/jellyfin-plugin-filmweb/releases/download/v0.1.1.0/filmweb_0.1.1.0.zip",
+        "checksum": "ccf4a8a850de303ac0619714a106ba05",
+        "timestamp": "2026-12-28T13:16:34Z"
+      },
+      {
         "version": "0.1.0.0",
         "changelog": "",
         "targetAbi": "12.0.0.0",
